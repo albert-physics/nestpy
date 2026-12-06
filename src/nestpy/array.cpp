@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -52,6 +53,17 @@ static auto field_getter(std::vector<T> NESTObservableArray::*field){
     };
 }
 
+// std::vector<bool> is bit-packed, so flags are copied into a numpy bool array
+static auto field_getter(std::vector<bool> NESTObservableArray::*field){
+    return [field](const NESTObservableArray& self){
+        const std::vector<bool>& flags = self.*field;
+        py::array_t<bool> out(flags.size());
+        for (size_t i = 0; i < flags.size(); ++i)
+            out.mutable_at(i) = flags[i];
+        return out;
+    };
+}
+
 template <typename T>
 static auto field_getter(std::vector<std::vector<T>> NESTObservableArray::*field){
     return [field](const NESTObservableArray& self){ return ragged_field(self.*field); };
@@ -64,13 +76,17 @@ static NESTObservableArray runNESTvec_numpy(
     double_array energies,
     double_array positions,
     double inField,
-    int seed,
+    std::optional<int64_t> seed,
     std::vector<double> ERYieldsParam,
     std::vector<double> NRYieldsParam,
     std::vector<double> NRERWidthsParam,
     S1CalculationMode s1mode,
     S2CalculationMode s2mode,
-    bool calculate_times
+    bool calculate_times,
+    std::optional<double> A,
+    std::optional<double> Z,
+    double er_skewness,
+    bool smear_positions
 ){
     const size_t n_events = energies.size();
     if (energies.ndim() != 1)
@@ -92,7 +108,8 @@ static NESTObservableArray runNESTvec_numpy(
     // global, so concurrent calls from Python threads would race on it
     return runNESTvec(detector, particleType, std::move(eList), std::move(pos3dxyz),
                       inField, seed, std::move(ERYieldsParam), std::move(NRYieldsParam),
-                      std::move(NRERWidthsParam), s1mode, s2mode, calculate_times);
+                      std::move(NRERWidthsParam), s1mode, s2mode, calculate_times,
+                      A, Z, er_skewness, smear_positions);
 }
 
 
@@ -117,6 +134,7 @@ void init_array(py::module& m){
     add_field("s1c_phd", &NESTObservableArray::s1c_phd);
     add_field("s1r_spike", &NESTObservableArray::s1r_spike);
     add_field("s1c_spike", &NESTObservableArray::s1c_spike);
+    add_field("s1_passed", &NESTObservableArray::s1_passed);
     add_field("s2_Nee", &NESTObservableArray::s2_Nee);
     add_field("s2_Nph", &NESTObservableArray::s2_Nph);
     add_field("s2_nhits", &NESTObservableArray::s2_nhits);
@@ -125,6 +143,9 @@ void init_array(py::module& m){
     add_field("s2c_phe", &NESTObservableArray::s2c_phe);
     add_field("s2r_phd", &NESTObservableArray::s2r_phd);
     add_field("s2c_phd", &NESTObservableArray::s2c_phd);
+    add_field("s2_passed", &NESTObservableArray::s2_passed);
+    add_field("x_smeared_mm", &NESTObservableArray::x_smeared_mm);
+    add_field("y_smeared_mm", &NESTObservableArray::y_smeared_mm);
     add_field("s1_waveform_time", &NESTObservableArray::s1_waveform_time);
     add_field("s1_waveform_amp", &NESTObservableArray::s1_waveform_amp);
     add_field("s2_waveform_time", &NESTObservableArray::s2_waveform_time);
@@ -136,17 +157,20 @@ void init_array(py::module& m){
     m_array.def("runNESTvec",
         [field_names](VDetector* detector, INTERACTION_TYPE particleType,
                       double_array energies, double_array positions,
-                      double inField, int seed,
+                      double inField, std::optional<int64_t> seed,
                       std::vector<double> ERYieldsParam,
                       std::vector<double> NRYieldsParam,
                       std::vector<double> NRERWidthsParam,
                       S1CalculationMode s1mode, S2CalculationMode s2mode,
-                      bool calculate_times){
+                      bool calculate_times,
+                      std::optional<double> A, std::optional<double> Z,
+                      double er_skewness, bool smear_positions){
             // The C++ result owns the memory that the numpy fields point into
             py::object result = py::cast(runNESTvec_numpy(
                 detector, particleType, std::move(energies), std::move(positions),
                 inField, seed, std::move(ERYieldsParam), std::move(NRYieldsParam),
-                std::move(NRERWidthsParam), s1mode, s2mode, calculate_times));
+                std::move(NRERWidthsParam), s1mode, s2mode, calculate_times,
+                A, Z, er_skewness, smear_positions));
             py::dict columns;
             for (const auto& name : field_names)
                 columns[name.c_str()] = result.attr(name.c_str());
@@ -155,18 +179,30 @@ void init_array(py::module& m){
         "Generate (S1, S2) for a vector of recoil energies, returned as an awkward\n"
         "array with one record per event.\n"
         "energies has shape (n,) and positions shape (n, 3); float64 numpy arrays are\n"
-        "read directly and other inputs (e.g. lists) are converted.",
+        "read directly and other inputs (e.g. lists) are converted.\n"
+        "seed: reseed NEST's random generator first; None continues its stream.\n"
+        "A, Z: mass and atomic number of the recoiling particle, used for ions\n"
+        "(e.g. A=4, Z=2 for alphas); None means the detector medium.\n"
+        "er_skewness: ER recombination skewness; -999 uses NEST's LUX model, 0 none.\n"
+        "smear_positions: correct S1 and S2 at an xyResolution-smeared position, as\n"
+        "execNEST does; the smeared x, y are returned as x_smeared_mm, y_smeared_mm.\n"
+        "S1/S2 values are magnitudes; s1_passed and s2_passed are False where NEST\n"
+        "flagged a failed S1 coincidence or an S2 below the detector's s2_thr.",
         py::arg("detector"),
         py::arg("interaction_type"),
         py::arg("energies"),
         py::arg("positions"),
         py::arg("inField") = -1.0,
-        py::arg("seed") = 0,
+        py::arg("seed") = py::none(),
         py::arg("er_yield_params") = default_ERYieldsParam,
         py::arg("nr_yield_params") = default_NRYieldsParam,
         py::arg("width_params") = default_NRERWidthsParam,
         py::arg("s1_mode") = NEST::S1CalculationMode::Hybrid,
         py::arg("s2_mode") = NEST::S2CalculationMode::Full,
-        py::arg("calculate_times") = false
+        py::arg("calculate_times") = false,
+        py::arg("A") = py::none(),
+        py::arg("Z") = py::none(),
+        py::arg("er_skewness") = -999.,
+        py::arg("smear_positions") = false
     );
 }

@@ -30,6 +30,11 @@ void init_detector(py::module& m){
 
     auto m_detect = m.def_submodule("detectors", "detectors");
 
+	// Which light-collection map FitS1 and FitS2 use: fold (truth) or unfold (correction)
+	py::enum_<VDetector::LCE>(m_detect, "LCE")
+		.value("fold", VDetector::LCE::fold)
+		.value("unfold", VDetector::LCE::unfold);
+
     	//	Binding for the VDetector class
 	//	py::nodelete added so that NESTcalc() deconstructor does
 	//	not delete instance of VDetector()
@@ -167,8 +172,8 @@ void init_detector(py::module& m){
 		.def_property_readonly("density_liquid", [](VDetector *self){bool inGas = false; return NEST::NESTcalc::GetDensity(self->get_T_Kelvin(), self->get_p_bar(), inGas, 0, self->get_molarMass());})
 		.def_property_readonly("density_gas", [](VDetector *self){bool inGas = true; return NEST::NESTcalc::GetDensity(self->get_T_Kelvin(), self->get_p_bar(), inGas, 0, self->get_molarMass());})
 
-		.def("FitS1", &VDetector::FitS1)
-		.def("FitS2", &VDetector::FitS1)
+		.def("FitS1", &VDetector::FitS1, "x_mm"_a, "y_mm"_a, "z_mm"_a, "LCE"_a = VDetector::LCE::unfold)
+		.def("FitS2", &VDetector::FitS2, "x_mm"_a, "y_mm"_a, "LCE"_a = VDetector::LCE::unfold)
 		.def("FitEF", &VDetector::FitEF)
 		.def("FitTBA", &VDetector::FitTBA)
 

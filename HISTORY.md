@@ -4,6 +4,26 @@ History
 
 Patch releases mean (the Z number in X.Y.Z version) that the underlying physics has not changed.  Changes to the NEST version will always trigger a minor or major release.  If this library changes such that end users have to change their code, this may also trigger a minor or major release.
 
+Unreleased (minor release: NEST version changes)
+------------------------------------------------
+
+Major changes:
+  * Requires NEST with the extended `runNESTvec` and `FullCalculation` (threshold flags, A/Z, ER skewness, smearing, optional reseed); with the same seed the events are identical
+  * `runNESTvec` adds `s1_passed` and `s2_passed` (False where NEST flagged a failed S1 coincidence or an S2 below threshold), previously lost to absolute values
+  * `runNESTvec` adds `A` and `Z` (e.g. `A=4, Z=2` for alphas; ions were always simulated as Xe), `er_skewness`, and `smear_positions` (execNEST-style xy smearing, returned as `x_smeared_mm`, `y_smeared_mm`)
+  * `FullCalculation` adds `er_skewness` and `placeholder_photon_times`
+  * `helpers.run_nest` and `helpers.get_random_position` add `rng` for reproducible random positions
+
+Breaking changes:
+  * `runNESTvec`'s `seed` now defaults to `None`, continuing the random stream; the old default of 0 reseeded every call, so repeated calls gave identical events
+
+Bug fixes:
+  * `FullCalculation`'s `er_parameters` and `nr_er_width_parameters` keywords were bound to each other's slots, so calling it with default parameters failed
+  * `VDetector.FitS2` was bound to `FitS1`; `FitS1` and `FitS2` can now be called from Python (new `nestpy.detectors.LCE`, defaulting to `unfold`)
+  * `LArAlphaPhotonYieldsParameters` K, L, M were all bound as `J`; `DriftParameters.C` returned `B`
+  * `CalculateG2`'s keyword is now `verbosity` (was misspelt `vebosity`)
+  * `QuantaResult` exposes `recombProb` and `Variance`
+
 2.1.1 (2026-04-01)
 ------------------
 

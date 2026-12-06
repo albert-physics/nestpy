@@ -275,5 +275,47 @@ class RunNESTvecNumpyTest(unittest.TestCase):
         self.assertEqual(run[result.fields].to_list(), result.to_list())
         self.assertEqual(run["energy_keV"].to_list(), self.energies.tolist())
 
+    def test_threshold_flags(self):
+        # Low-energy events fail the S1 coincidence; their S1 values stay non-negative
+        energies = np.full(500, 0.5)
+        positions = np.tile([0., 0., 50.], (500, 1))
+        result = self.simulate(energies, positions)
+        self.assertEqual(str(result.s1_passed.type), "500 * bool")
+        self.assertTrue(np.any(~ak.to_numpy(result.s1_passed)))
+        self.assertTrue(np.all(ak.to_numpy(result.s1c_phd) >= 0))
+
+    def test_alpha_mass_and_charge(self):
+        # A=4, Z=2 gives alpha yields; the default (A, Z of the medium) is a Xe ion
+        energies = np.full(200, 5000.)
+        positions = np.tile([0., 0., 50.], (200, 1))
+        nc = nestpy.NESTcalc(self.detector)
+        rho = nc.SetDensity(self.detector.get_T_Kelvin(), self.detector.get_p_bar())
+        expected = nc.GetYields(nestpy.interactions.ion, 5000., rho, self.detector.FitEF(0, 0, 50),
+                                4, 2)
+        alpha = nestpy.array.runNESTvec(self.detector, nestpy.interactions.ion, energies, positions,
+                                        seed=1, A=4, Z=2)
+        xe_ion = nestpy.array.runNESTvec(self.detector, nestpy.interactions.ion, energies, positions,
+                                         seed=1)
+        self.assertAlmostEqual(np.mean(alpha.n_electrons) / expected.ElectronYield, 1., delta=0.05)
+        self.assertNotAlmostEqual(np.mean(xe_ion.n_electrons) / expected.ElectronYield, 1., delta=0.2)
+
+
+class BindingFixesTest(unittest.TestCase):
+    def test_full_calculation_keywords(self):
+        nc = nestpy.NESTcalc(nestpy.detectors.VDetector())
+        nc.FullCalculation(nestpy.interactions.beta, energy=10.)
+        result = nc.FullCalculation(nestpy.interactions.beta, energy=10.,
+                                    er_parameters=nestpy.default_er_parameters,
+                                    nr_er_width_parameters=nestpy.default_nr_er_width_parameters)
+        self.assertGreaterEqual(result.quanta.recombProb, 0.)
+        self.assertGreaterEqual(result.quanta.Variance, 0.)
+
+    def test_fit_s1_s2(self):
+        detector = nestpy.detectors.LZ_WS2024()
+        self.assertNotEqual(detector.FitS2(500., 0.), 1.)
+        self.assertNotEqual(detector.FitS1(0., 0., 500.), detector.FitS2(0., 0.))
+        self.assertEqual(detector.FitS1(0., 0., 500., nestpy.detectors.LCE.fold),
+                         detector.FitS1(0., 0., 500.))
+
 if __name__ == "__main__":
     unittest.main()

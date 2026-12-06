@@ -149,9 +149,9 @@ def Yield(**kwargs):
     }
 
 
-def get_random_position(detector, number: int):
-    # Make generator
-    rng = np.random.default_rng()
+def get_random_position(detector, number: int, rng=None):
+    # Make generator (rng: a numpy Generator, a seed, or None for an unseeded one)
+    rng = np.random.default_rng(rng)
 
     # Get random positions
     r = detector.get_radius() * np.sqrt(rng.uniform(0, 1, size=number))
@@ -169,6 +169,7 @@ def run_nest(
     detector,
     energy,
     positions: list[list[float]] = None,
+    rng=None,
     **kwargs
 ):
 
@@ -176,7 +177,7 @@ def run_nest(
 
     # If no position given then randomly sample
     if positions is None:
-        positions = get_random_position(detector, len(energy))
+        positions = get_random_position(detector, len(energy), rng)
     positions = np.asarray(positions)
 
     # Compute the NEST outputs (an awkward array, one record per event)

@@ -60,7 +60,9 @@ PYBIND11_MODULE(_nestpy, m)
 		.def_readonly("photons", &NEST::QuantaResult::photons)
 		.def_readonly("electrons", &NEST::QuantaResult::electrons)
 		.def_readonly("ions", &NEST::QuantaResult::ions)
-		.def_readonly("excitons", &NEST::QuantaResult::excitons);
+		.def_readonly("excitons", &NEST::QuantaResult::excitons)
+		.def_readonly("recombProb", &NEST::QuantaResult::recombProb)
+		.def_readonly("Variance", &NEST::QuantaResult::Variance);
 
 	//	Binding for NESTresult struct
 	py::class_<NEST::NESTresult>(m, "NESTresult", py::dynamic_attr())
@@ -130,9 +132,11 @@ PYBIND11_MODULE(_nestpy, m)
 			py::arg("A") = 131.293,
 			py::arg("Z") = 54,
 			py::arg("nr_parameters") = &default_NRYieldsParam,
-			py::arg("er_parameters") = &default_ERYieldsParam,
 			py::arg("nr_er_width_parameters") = &default_NRERWidthsParam,
-			py::arg("do_times") = false
+			py::arg("er_parameters") = &default_ERYieldsParam,
+			py::arg("do_times") = false,
+			py::arg("er_skewness") = -999.,
+			py::arg("placeholder_photon_times") = true
 	    )
 		.def("PhotonTime", &NEST::NESTcalc::PhotonTime)
 		.def("AddPhotonTransportTime", &NEST::NESTcalc::AddPhotonTransportTime)
@@ -175,7 +179,7 @@ PYBIND11_MODULE(_nestpy, m)
 		.def("GetSpike", &NEST::NESTcalc::GetSpike)
 		// Currently VDetector.FitTBA() requires we reinitialize the detector every time:
 		.def("GetS2", &NEST::NESTcalc::GetS2)
-		.def("CalculateG2", &NEST::NESTcalc::CalculateG2, py::arg("vebosity") = 0)
+		.def("CalculateG2", &NEST::NESTcalc::CalculateG2, py::arg("verbosity") = 0)
 		.def("GetG2",  [](NEST::NESTcalc &self){return self.CalculateG2(0).at(3);})
 		.def("GetG2Params", [](NEST::NESTcalc &self){auto vec = self.CalculateG2(0); return py::dict("g2"_a=vec.at(3), "extraction_eff"_a=vec.at(1));})
 		.def("SetDriftVelocity", &NEST::NESTcalc::SetDriftVelocity)
@@ -327,9 +331,9 @@ PYBIND11_MODULE(_nestpy, m)
 		.def_readwrite("H", &NEST::LArAlphaPhotonYieldsParameters::H)
 		.def_readwrite("I", &NEST::LArAlphaPhotonYieldsParameters::I)
 		.def_readwrite("J", &NEST::LArAlphaPhotonYieldsParameters::J)
-		.def_readwrite("J", &NEST::LArAlphaPhotonYieldsParameters::K)
-		.def_readwrite("J", &NEST::LArAlphaPhotonYieldsParameters::L)
-		.def_readwrite("J", &NEST::LArAlphaPhotonYieldsParameters::M);
+		.def_readwrite("K", &NEST::LArAlphaPhotonYieldsParameters::K)
+		.def_readwrite("L", &NEST::LArAlphaPhotonYieldsParameters::L)
+		.def_readwrite("M", &NEST::LArAlphaPhotonYieldsParameters::M);
 
 	// Alpha Yields Parameters
 	py::class_<NEST::LArAlphaYieldsParameters>(m, "LArAlphaYieldsParameters", py::dynamic_attr())
@@ -348,7 +352,7 @@ PYBIND11_MODULE(_nestpy, m)
 		.def(py::init<>())
 		.def_readwrite("A", &NEST::DriftParameters::A)
 		.def_readwrite("B", &NEST::DriftParameters::B)
-		.def_readwrite("C", &NEST::DriftParameters::B)
+		.def_readwrite("C", &NEST::DriftParameters::C)
 		.def_readwrite("TempLow", &NEST::DriftParameters::TempLow)
 		.def_readwrite("TempHigh", &NEST::DriftParameters::TempHigh);
 
