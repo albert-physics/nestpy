@@ -317,6 +317,22 @@ class SinglePEPulseTest(unittest.TestCase):
         self.assertFalse(detector.has_SinglePEPulse_table)
 
 
+class RunNestPodsTest(unittest.TestCase):
+    def test_run_nest_returns_pods(self):
+        detector = nestpy.detectors.LZ_WS2024()
+        energies = np.full(20, 10.)
+        positions = np.tile([0., 0., 700.], (20, 1))
+        from nestpy.waveforms import event_pods
+        result = nestpy.helpers.run_nest(nestpy.interactions.beta, detector, energies, positions, seed=6,
+                                         s1_mode=nestpy.S1CalculationMode.Waveform,
+                                         s2_mode=nestpy.S2CalculationMode.Waveform)
+        for event in range(len(energies)):
+            s2 = event_pods(result, event, "s2")
+            self.assertAlmostEqual(s2.amplitude_phe.sum() / result.s2r_phe[event], 1., delta=0.01)
+            self.assertEqual(len(result.s1_pod_channel[event]), len(result.s1_pod_amplitude[event]))
+        self.assertGreater(event_pods(result, 0, "s1").channel.nunique(), 5)
+
+
 class BindingFixesTest(unittest.TestCase):
     def test_full_calculation_keywords(self):
         nc = nestpy.NESTcalc(nestpy.detectors.VDetector())

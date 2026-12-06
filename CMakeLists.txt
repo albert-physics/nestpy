@@ -39,7 +39,7 @@ get_versions("${NEST_VERSION}" version)
 set(NEST_VERSION ${version})
 
 set(NEST_SOURCES "${NEST_SOURCE_DIR}/NEST.cpp" "${NEST_SOURCE_DIR}/LArNEST.cpp" "${NEST_SOURCE_DIR}/RandomGen.cpp"  "${NEST_SOURCE_DIR}/VDetector.cpp" "${NEST_SOURCE_DIR}/execNEST.cpp" "${NEST_SOURCE_DIR}/TestSpectra.cpp" "${NEST_SOURCE_DIR}/GammaHandler.cpp" "${NEST_SOURCE_DIR}/ValidityTests.cpp")
-set(NESTPY_SOURCES "${NESTPY_SOURCE_DIR}/bindings.cpp" "${NESTPY_SOURCE_DIR}/spectra.cpp" "${NESTPY_SOURCE_DIR}/detector.cpp" "${NESTPY_SOURCE_DIR}/array.cpp")
+set(NESTPY_SOURCES "${NESTPY_SOURCE_DIR}/bindings.cpp" "${NESTPY_SOURCE_DIR}/spectra.cpp" "${NESTPY_SOURCE_DIR}/detector.cpp" "${NESTPY_SOURCE_DIR}/array.cpp" "${NESTPY_SOURCE_DIR}/waveform.cpp")
 
 
 # Generate Python module

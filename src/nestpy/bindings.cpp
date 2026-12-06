@@ -5,6 +5,7 @@
 #include "spectra.hh"
 #include "detector.hh"
 #include "array.hh"
+#include "waveform.hh"
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
@@ -468,5 +469,8 @@ PYBIND11_MODULE(_nestpy, m)
 
 	// Initialise new detector class
 	init_detector(m);
+
+	// Per-channel waveforms (needs the detector and NESTcalc classes above)
+	init_waveform(m);
 
 }

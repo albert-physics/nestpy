@@ -153,6 +153,13 @@ void init_array(py::module& m){
     add_field("n_electrons", &NESTObservableArray::n_electrons);
     add_field("n_photons", &NESTObservableArray::n_photons);
     add_field("s1_photon_times", &NESTObservableArray::s1_photon_times);
+    // Per-channel pods (Waveform modes only): one entry per kept sample
+    add_field("s1_pod_channel", &NESTObservableArray::s1_pod_channel);
+    add_field("s1_pod_time", &NESTObservableArray::s1_pod_time);
+    add_field("s1_pod_amplitude", &NESTObservableArray::s1_pod_amplitude);
+    add_field("s2_pod_channel", &NESTObservableArray::s2_pod_channel);
+    add_field("s2_pod_time", &NESTObservableArray::s2_pod_time);
+    add_field("s2_pod_amplitude", &NESTObservableArray::s2_pod_amplitude);
 
     m_array.def("runNESTvec",
         [field_names](VDetector* detector, INTERACTION_TYPE particleType,
