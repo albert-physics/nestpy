@@ -192,7 +192,16 @@ void init_detector(py::module& m){
 
 		.def("OptTrans", &VDetector::OptTrans)
 		.def("get_optical_transport_time", &VDetector::OptTrans, "x_mm"_a = 0, "y_mm"_a = 0, "z_mm"_a)
-		.def("SinglePEWaveForm", &VDetector::SinglePEWaveForm);
+		.def("SinglePEWaveForm", &VDetector::SinglePEWaveForm)
+
+		// Single-phe pulse shape used by the waveform modes (amplitude per ns, integrates to 1)
+		.def("SinglePEPulse", &VDetector::SinglePEPulse, "t_ns"_a)
+		.def("SinglePEPulseExtent", &VDetector::SinglePEPulseExtent)
+		.def("set_SinglePEPulse", &VDetector::set_SinglePEPulse, "times_ns"_a, "amplitude"_a,
+			"Use a tabulated pulse shape (any normalisation, linear in between, zero outside)")
+		.def("clear_SinglePEPulse", &VDetector::clear_SinglePEPulse)
+		.def_property_readonly("has_SinglePEPulse_table", &VDetector::has_SinglePEPulseTable)
+		.def_property("pulseWidth", &VDetector::get_pulseWidth, &VDetector::set_pulseWidth);
 
 	//	Binding for example XENON10
 	py::class_<DetectorExample_XENON10, VDetector, std::unique_ptr<DetectorExample_XENON10, py::nodelete>>(m_detect, "DetectorExample_XENON10")

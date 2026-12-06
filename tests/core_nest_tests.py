@@ -300,6 +300,23 @@ class RunNESTvecNumpyTest(unittest.TestCase):
         self.assertNotAlmostEqual(np.mean(xe_ion.n_electrons) / expected.ElectronYield, 1., delta=0.2)
 
 
+class SinglePEPulseTest(unittest.TestCase):
+    def test_tabulated_pulse(self):
+        detector = nestpy.detectors.LZ_WS2024()
+        # Triangle: zero at 0 ns, peak at 10 ns, zero at 50 ns (any normalisation)
+        detector.set_SinglePEPulse([0., 10., 50.], [0., 3., 0.])
+        self.assertTrue(detector.has_SinglePEPulse_table)
+        self.assertEqual(detector.SinglePEPulseExtent(), (0., 50.))
+        self.assertAlmostEqual(detector.SinglePEPulse(10.), 2. / 50.)
+        grid = np.arange(-5., 55., 0.01)
+        integral = sum(detector.SinglePEPulse(t) for t in grid) * 0.01
+        self.assertAlmostEqual(integral, 1., places=3)
+        with self.assertRaises(ValueError):
+            detector.set_SinglePEPulse([0., 1.], [-1., 1.])
+        detector.clear_SinglePEPulse()
+        self.assertFalse(detector.has_SinglePEPulse_table)
+
+
 class BindingFixesTest(unittest.TestCase):
     def test_full_calculation_keywords(self):
         nc = nestpy.NESTcalc(nestpy.detectors.VDetector())
